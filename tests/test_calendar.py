@@ -232,6 +232,17 @@ async def test_calendars_config_robustness():
     assert mod4.calendars_cfg[0]["name"] == "JSON Cal"
     assert mod4.calendars_cfg[0]["url"] == "https://example.com/json.ics"
 
+    # Case 5: webcal:// (an iCloud shared calendar) is fetched over https://, in every form
+    config5 = {
+        "globals": {"timezone": "Europe/Stockholm"},
+        "calendars": ["webcal://p41-caldav.icloud.com/published/2/a",
+                      {"name": "iCloud", "url": " WEBCAL://p41-caldav.icloud.com/published/2/b "}]
+    }
+    urls = [c["url"] for c in CalendarModule(config5).calendars_cfg]
+    assert urls == ["https://p41-caldav.icloud.com/published/2/a", "https://p41-caldav.icloud.com/published/2/b"]
+    single = CalendarModule({"globals": {}, "calendars": "webcal://example.com/one.ics"}).calendars_cfg
+    assert single[0]["url"] == "https://example.com/one.ics"
+
 
 @pytest.mark.asyncio
 async def test_multiday_allday_event():

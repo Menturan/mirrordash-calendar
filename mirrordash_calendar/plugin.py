@@ -16,6 +16,14 @@ logger = logging.getLogger("mirrordash.modules.mirrordash_calendar")
 # ponytail: fixed rows per day cell (bars count too), the rest becomes "+N"; a setting if owners ask
 DAY_CAP = {"week": 6, "month": 3}
 
+def feed_url(url: str) -> str:
+    """The address to fetch: webcal:// (what iCloud and others hand out to subscribe) is https:// underneath."""
+    url = url.strip()
+    for scheme in ("webcal://", "webcals://"):
+        if url.lower().startswith(scheme):
+            return "https://" + url[len(scheme):]
+    return url
+
 def format_date(d: date, lang: str) -> str:
     """Format a date string in an elegant, localized way using Babel."""
     pattern = "EEEE d MMM" if lang == "sv" else "EEEE, MMM d"
@@ -66,7 +74,7 @@ class CalendarModule:
                 except Exception:
                     logger.warning("Failed to parse calendars string as JSON")
                     raw_calendars = []
-            elif raw_calendars.startswith("http://") or raw_calendars.startswith("https://"):
+            elif feed_url(raw_calendars).startswith(("http://", "https://")):
                 raw_calendars = [{"name": "Calendar", "url": raw_calendars}]
             else:
                 logger.warning("Invalid calendars config string: '%s'", raw_calendars)
@@ -75,8 +83,8 @@ class CalendarModule:
         if isinstance(raw_calendars, list):
             for cal in raw_calendars:
                 if isinstance(cal, str):
-                    cal = cal.strip()
-                    if cal.startswith("http://") or cal.startswith("https://"):
+                    cal = feed_url(cal)
+                    if cal.startswith(("http://", "https://")):
                         self.calendars_cfg.append({
                             "name": "Calendar",
                             "url": cal,
@@ -88,7 +96,7 @@ class CalendarModule:
                     if url and isinstance(url, str):
                         self.calendars_cfg.append({
                             "name": cal.get("name", "Calendar"),
-                            "url": url.strip(),
+                            "url": feed_url(url),
                             "color": cal.get("color", "#ffffff"),
                             "icon": cal.get("icon", "calendar")
                         })

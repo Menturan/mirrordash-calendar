@@ -56,7 +56,7 @@
           "url": {
             "type": "string",
             "title": "ICS URL",
-            "description": "HTTP URL to the public or private .ics file."
+            "description": "The address of the public or private .ics file (https:// or webcal://)."
           },
           "color": {
             "type": "string",
