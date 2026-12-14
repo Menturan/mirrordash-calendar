@@ -58,6 +58,7 @@ class CalendarModule:
         self.layout = config.get("layout", "list")
         if self.layout not in ("list", "week", "month"):
             self.layout = "list"
+        self.show_time = config.get("show_time", True) is not False
         self.recurring = config.get("recurring", "next")
         if self.recurring not in ("next", "all"):
             self.recurring = "next"
@@ -430,6 +431,7 @@ class CalendarModule:
                 "widget.html",
                 layout=self.layout,
                 title=title,
+                show_time=self.show_time,
                 weekdays=[names[(fwd + i) % 7] for i in range(7)],
                 weeks=self.build_grid(all_events, first_day, last_day, today_date),
             )
@@ -471,6 +473,7 @@ class CalendarModule:
             "widget.html",
             layout="list",
             grouped_events=grouped_events,
+            show_time=self.show_time,
         )
         logger.info(f"Rendering {self.name} with {len(display_events)} upcoming events")
         return html

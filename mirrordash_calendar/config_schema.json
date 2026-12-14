@@ -29,6 +29,12 @@
       "description": "How many days in the future to search for upcoming events (list look).",
       "show_if": {"layout": ["list"]}
     },
+    "show_time": {
+      "type": "boolean",
+      "default": true,
+      "title": "Show time",
+      "description": "Show each event's time (or All Day) next to its title (list and week looks)."
+    },
     "recurring": {
       "type": "string",
       "default": "next",

@@ -32,7 +32,7 @@
                 <div class="cal-cell {{ 'outside' if not day.in_month else ('past' if day.is_past else '') }}" style="grid-row: {{ base + week.lanes|length }}; grid-column: {{ loop.index }};">
                     {% for ev in day.events %}
                         {% if layout == "week" %}
-                            <div class="cal-ev" style="border-color: {{ ev.calendar_color }};"><span class="cal-time">{{ ev.short_time }}</span><span class="cal-title">{{ ev.summary }}</span></div>
+                            <div class="cal-ev" style="border-color: {{ ev.calendar_color }};">{% if show_time %}<span class="cal-time">{{ ev.short_time }}</span>{% endif %}<span class="cal-title">{{ ev.summary }}</span></div>
                         {% else %}
                             <div class="cal-ev"><span class="cal-pip" style="background-color: {{ ev.calendar_color }};"></span><span class="cal-title">{{ ev.summary }}</span></div>
                         {% endif %}
@@ -62,7 +62,7 @@
                                 <div class="calendar-event">
                                     <div class="calendar-event-left">
                                         <span class="calendar-event-pip" style="background-color: {{ ev.calendar_color }};"></span>
-                                        <span class="calendar-event-time">{{ ev.time_str }}</span>
+                                        {% if show_time %}<span class="calendar-event-time">{{ ev.time_str }}</span>{% endif %}
                                     </div>
                                     <div class="calendar-event-right">
                                         <span class="calendar-event-icon">
