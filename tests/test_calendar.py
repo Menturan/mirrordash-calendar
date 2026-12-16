@@ -232,6 +232,17 @@ async def test_calendars_config_robustness():
     assert mod4.calendars_cfg[0]["name"] == "JSON Cal"
     assert mod4.calendars_cfg[0]["url"] == "https://example.com/json.ics"
 
+    # Case 5: webcal:// (an iCloud shared calendar) is fetched over https://, in every form
+    config5 = {
+        "globals": {"timezone": "Europe/Stockholm"},
+        "calendars": ["webcal://p41-caldav.icloud.com/published/2/a",
+                      {"name": "iCloud", "url": " WEBCAL://p41-caldav.icloud.com/published/2/b "}]
+    }
+    urls = [c["url"] for c in CalendarModule(config5).calendars_cfg]
+    assert urls == ["https://p41-caldav.icloud.com/published/2/a", "https://p41-caldav.icloud.com/published/2/b"]
+    single = CalendarModule({"globals": {}, "calendars": "webcal://example.com/one.ics"}).calendars_cfg
+    assert single[0]["url"] == "https://example.com/one.ics"
+
 
 @pytest.mark.asyncio
 async def test_multiday_allday_event():
@@ -422,7 +433,7 @@ def _render_widget(**context):
     from jinja2 import Environment, FileSystemLoader
     folder = Path(__file__).parent.parent / "mirrordash_calendar" / "templates"
     template = Environment(loader=FileSystemLoader(folder)).get_template("widget.html")
-    return template.render(translations={}, grouped_events=[], weeks=[], weekdays=[], **context)
+    return template.render(**{"translations": {}, "grouped_events": [], "weeks": [], "weekdays": [], **context})
 
 
 def test_heading_text_replaces_the_title_in_every_look():
@@ -439,3 +450,17 @@ def test_the_card_width_is_a_preferred_width_not_a_module_default():
     schema = json.loads((Path(mirrordash_calendar.__file__).parent / "config_schema.json").read_text())
     assert schema["preferred_width"] == "24rem"
     assert "width_percent" not in schema["properties"] and "height_percent" not in schema["properties"]
+
+
+def test_show_time_off_leaves_the_time_out_of_the_list_and_the_week():  # the month shows no times
+    ev = {"summary": "Dentist", "time_str": "08:30 - 09:00", "short_time": "08:30", "calendar_color": "#fff",
+          "calendar_icon": "calendar", "repeat": False}
+    listed = {"grouped_events": [{"day_label": "MONDAY", "events": [ev]}]}
+    gridded = {"weeks": [{"days": [{"date": datetime.date(2026, 6, 1), "events": [ev], "more": 0, "in_month": True,
+                                    "today": False, "past": False}], "lanes": []}], "weekdays": ["Mon"]}
+    for layout, context in (("list", listed), ("week", gridded)):
+        assert "08:30" in _render_widget(layout=layout, show_time=True, **context), layout
+        shown = _render_widget(layout=layout, show_time=False, **context)
+        assert "08:30" not in shown and "Dentist" in shown, layout
+    assert CalendarModule({"globals": {}}).show_time is True
+    assert CalendarModule({"globals": {}, "show_time": False}).show_time is False
