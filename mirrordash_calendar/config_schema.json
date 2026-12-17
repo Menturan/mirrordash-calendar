@@ -12,8 +12,8 @@
       "enum": ["list", "week", "month"],
       "enum_titles": ["List", "Week", "Month"],
       "title": "Look",
-      "description": "How the events are laid out: a list, this week, or this month as a grid. Week and month need room: the card is 40 % wide unless you change it.",
-      "help": "List: the next events, day by day. Week: this week, Monday to Sunday. Month: this month as a grid, events over several days as bars. Want two looks? Add the module twice."
+      "description": "How the events are laid out.",
+      "help": "List: the next events, day by day. Week: this week, Monday to Sunday. Month: this month as a grid, events over several days as bars. Want two looks? Add the module twice.\n\nWeek and month need room: the card is 40 % wide unless you change it."
     },
     "max_events": {
       "type": "integer",
@@ -26,14 +26,15 @@
       "type": "integer",
       "default": 7,
       "title": "Days ahead",
-      "description": "How many days in the future to search for upcoming events (list look).",
+      "description": "How many days ahead to look (list look).",
       "show_if": {"layout": ["list"]}
     },
     "show_time": {
       "type": "boolean",
       "default": true,
       "title": "Show time",
-      "description": "Show each event's time (or All Day) next to its title (list and week looks)."
+      "description": "Show each event's time next to its title.",
+      "help": "An event that lasts all day shows All Day. Applies to the list and week looks."
     },
     "recurring": {
       "type": "string",
@@ -56,25 +57,27 @@
         "properties": {
           "name": {
             "type": "string",
-            "title": "Calendar name",
-            "description": "Friendly name for this calendar."
+            "title": "Calendar name"
           },
           "url": {
             "type": "string",
             "title": "ICS URL",
-            "description": "The address of the public or private .ics file (https:// or webcal://)."
+            "description": "The address of the calendar's .ics file.",
+            "help": "The address of the public or private .ics file (https:// or webcal://)."
           },
           "color": {
             "type": "string",
             "title": "Indicator color",
-            "description": "Hex color code or CSS custom property for event indicators (e.g., #ffffff, var(--color-ice-blue)).",
+            "description": "A hex code or CSS variable for event markers.",
+            "help": "A hex color code or a CSS custom property for the event indicators, for example #ffffff or var(--color-ice-blue).",
             "default": "#ffffff",
             "format": "color"
           },
           "icon": {
             "type": "string",
             "title": "Lucide icon",
-            "description": "Lucide outline icon name to show next to events (e.g., calendar, music, alert-circle).",
+            "description": "Lucide icon shown next to events.",
+            "help": "The name of a Lucide outline icon, for example calendar, music or alert-circle.",
             "default": "calendar",
             "format": "icon"
           }
@@ -87,7 +90,8 @@
       "default": 300,
       "title": "Update interval",
       "unit": "s",
-      "description": "Time to wait between calendar feed updates (e.g., 300 seconds = 5 minutes)."
+      "description": "Time to wait between calendar feed updates.",
+      "help": "For example, 300 seconds is 5 minutes."
     }
   },
   "required": ["interval"]
