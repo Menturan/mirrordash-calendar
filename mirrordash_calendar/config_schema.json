@@ -62,8 +62,8 @@
           "url": {
             "type": "string",
             "title": "ICS URL",
-            "description": "The address of the calendar's .ics file.",
-            "help": "The address of the public or private .ics file (https:// or webcal://)."
+            "description": "The calendar's iCal (.ics) address, not its embed link.",
+            "help": "The address of the public or private .ics file (https:// or webcal://).\n\nGoogle Calendar: open Settings on a computer, pick the calendar, go to Integrate calendar and copy \"Secret address in iCal format\". It ends with /basic.ics. The public URL and the embed code (calendar.google.com/calendar/embed…) are web pages and don't work here.\n\nAnyone who has the secret address can read the calendar, so treat it like a password."
           },
           "color": {
             "type": "string",

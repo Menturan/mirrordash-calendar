@@ -31,8 +31,9 @@ The month view:
 ## Troubleshooting
 
 ### Calendar events are not showing up
+*   The bottom of the card names each calendar that could not be fetched or read. After a short network failure the calendar shows its last events instead, and is named when they are more than a day old.
 *   Verify that your calendar URL is public and ends with `.ics`. 
-*   Google Calendar private links must be the "Secret address in iCal format" found in your Google Calendar settings.
+*   Google Calendar private links must be the "Secret address in iCal format" found in your Google Calendar settings. The embed link (`calendar.google.com/calendar/embed…`) is a web page and does not work.
 
 ## License
 [MIT](LICENSE)
