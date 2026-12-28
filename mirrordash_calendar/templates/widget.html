@@ -1,3 +1,8 @@
+{% macro problem_rows() %}
+    {% for problem in problems %}
+    <div class="module-message calendar-problem"><i data-lucide="circle-alert"></i><span>{{ problem }}</span></div>
+    {% endfor %}
+{% endmacro %}
 {% if layout and layout != "list" %}
 <div class="calendar-container cal-grid view-{{ layout }}">
     {% if show_header %}
@@ -42,6 +47,7 @@
             {% endfor %}
         </div>
     {% endfor %}
+    {{ problem_rows() }}
 </div>
 {% else %}
 <div class="calendar-container">
@@ -81,9 +87,10 @@
                     </div>
                 {% endfor %}
             </div>
-        {% else %}
+        {% elif not all_failed %}
             <div class="module-message"><i data-lucide="calendar-off"></i><span>{{ translations.get("no_events", "No upcoming events") }}</span></div>
         {% endif %}
+        {{ problem_rows() }}
     </div>
 </div>
 {% endif %}
@@ -220,6 +227,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* A calendar that couldn't be fetched or read: one quiet row each, last in the card */
+.calendar-problem { font-size: 13px; margin-top: 6px; }
+.calendar-problem svg.lucide { width: 16px; height: 16px; }
+:not(.calendar-problem) + .calendar-problem { margin-top: 16px; }
 
 /* Week and month: 7 equal columns, days apart by space (no vertical lines), weeks by a faint line */
 .calendar-container.cal-grid { max-width: 100%; }

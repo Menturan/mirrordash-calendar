@@ -16,6 +16,9 @@ logger = logging.getLogger("mirrordash.modules.mirrordash_calendar")
 # ponytail: fixed rows per day cell (bars count too), the rest becomes "+N"; a setting if owners ask
 DAY_CAP = {"week": 6, "month": 3}
 
+# A calendar that can't be fetched shows its last answer; older than this, the card says so
+STALE_AFTER = timedelta(days=1)
+
 def feed_url(url: str) -> str:
     """The address to fetch: webcal:// (what iCloud and others hand out to subscribe) is https:// underneath."""
     url = url.strip()
@@ -126,8 +129,8 @@ class CalendarModule:
         return default if default is not None else key
 
     def process_calendar_data(self, ics_data: bytes, cal_cfg: dict, today_date: date, start_dt: datetime, end_dt: datetime,
-                              cal_idx: int = 0) -> list[dict]:
-        """Parse raw ICS data, expand recurring rules, and structure events list.
+                              cal_idx: int = 0) -> list[dict] | None:
+        """Parse raw ICS data, expand recurring rules, and structure events list; None when it can't be read.
 
         today_date is the window's first day (today in the list, the grid's first cell otherwise); the
         window runs to end_dt's day. Only the list drops events that have ended."""
@@ -139,7 +142,7 @@ class CalendarModule:
             cal = Calendar.from_ical(ics_data)
         except Exception as e:
             logger.error(f"Failed to parse iCalendar data: {e}")
-            return []
+            return None
             
         # Repeating series by UID, from their master VEVENT: (RRULE or None, DTSTART)
         collapse = self.layout == "list" and self.recurring == "next"
@@ -159,7 +162,7 @@ class CalendarModule:
             occurrences = recurring_ical_events.of(cal).between(start_dt, end_dt)
         except Exception as e:
             logger.error(f"Error expanding recurring events: {e}")
-            return []
+            return None
             
         for event in occurrences:
             dtstart = event.get('dtstart')
@@ -378,11 +381,25 @@ class CalendarModule:
             weeks.append({"days": days, "lanes": [lane["bars"] for lane in lanes[:cap]]})
         return weeks
 
+    def calendar_problem(self, answer: tuple, events: list[dict] | None) -> str | None:
+        """What is wrong with a calendar, in words for the card; None when it is fine.
+
+        answer is what self.fetch gave; events is None when its data couldn't be read."""
+        data, error = answer
+        fetched_at = getattr(answer, "fetched_at", None)
+        stale = fetched_at is not None and datetime.now() - fetched_at > STALE_AFTER
+        if error and (data is None or stale):
+            return self.translate("calendar_not_fetched", "could not be fetched")
+        if b"BEGIN:VCALENDAR" not in (data or b"").upper():  # a web page, such as Google's embed link
+            return self.translate("calendar_wrong_address", "the address is not a calendar")
+        if events is None:
+            return self.translate("calendar_not_readable", "could not be read")
+        return None
+
     async def render(self) -> str:
         """Fetch feeds, parse occurrences, group, and render; the mirror shows it every interval."""
         # 1. Fetch all feeds in parallel; a feed that is down gives its last answer, or nothing
         answers = await asyncio.gather(*(self.fetch(cal.get("url")) for cal in self.calendars_cfg))
-        ics_contents = [data or b"" for data, _ in answers]
 
         # 2. Process all events
         now_tz = datetime.now(self.tz)
@@ -396,18 +413,22 @@ class CalendarModule:
         window_start = datetime.combine(first_day, time.min, tzinfo=self.tz)
         window_end = datetime.combine(last_day, time.max, tzinfo=self.tz)
 
-        all_events = []
-        for idx, cal_cfg in enumerate(self.calendars_cfg):
-            if idx < len(ics_contents):
-                cal_events = self.process_calendar_data(
-                    ics_contents[idx],
-                    cal_cfg,
-                    first_day,
-                    window_start,
-                    window_end,
-                    idx
-                )
-                all_events.extend(cal_events)
+        all_events, problems = [], []
+        for idx, (cal_cfg, answer) in enumerate(zip(self.calendars_cfg, answers, strict=True)):
+            cal_events = self.process_calendar_data(
+                answer[0] or b"",
+                cal_cfg,
+                first_day,
+                window_start,
+                window_end,
+                idx
+            )
+            all_events.extend(cal_events or [])
+            problem = self.calendar_problem(answer, cal_events)
+            if problem:
+                name = cal_cfg.get("name") or "Calendar"
+                problems.append(f"{name}: {problem}")
+                logger.warning("Calendar '%s': %s", name, problem)  # never the address: it can hold a key
 
         # 3. Sort events
         # Rule: Sort by local event date, then all-day events first, then start time, then title
@@ -434,6 +455,7 @@ class CalendarModule:
                 show_time=self.show_time,
                 weekdays=[names[(fwd + i) % 7] for i in range(7)],
                 weeks=self.build_grid(all_events, first_day, last_day, today_date),
+                problems=problems,
             )
 
         # 4. Show each repeating series once, at its next time; then limit to max_events
@@ -474,6 +496,8 @@ class CalendarModule:
             layout="list",
             grouped_events=grouped_events,
             show_time=self.show_time,
+            problems=problems,
+            all_failed=bool(problems) and len(problems) == len(self.calendars_cfg),
         )
         logger.info(f"Rendering {self.name} with {len(display_events)} upcoming events")
         return html

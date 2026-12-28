@@ -464,3 +464,88 @@ def test_show_time_off_leaves_the_time_out_of_the_list_and_the_week():  # the mo
         assert "08:30" not in shown and "Dentist" in shown, layout
     assert CalendarModule({"globals": {}}).show_time is True
     assert CalendarModule({"globals": {}, "show_time": False}).show_time is False
+
+
+class FetchAnswer(tuple):
+    """What the mirror's self.fetch gives: (data, error), and when the data was downloaded."""
+
+    def __new__(cls, data, error, fetched_at=None):
+        answer = super().__new__(cls, (data, error))
+        answer.fetched_at = fetched_at
+        return answer
+
+
+async def render_with(answers, layout="list", lang="en"):
+    """What render() hands the template, with one calendar per answer: {name: answer}."""
+    module = CalendarModule({
+        "globals": {"timezone": "Europe/Stockholm", "language": lang},
+        "calendars": [{"name": name, "url": f"http://example.com/{name}"} for name in answers],
+        "layout": layout,
+    })
+    module.render_template = MagicMock(return_value="<div></div>")
+    module.fetch = AsyncMock(side_effect=lambda url, **kw: answers[url.rsplit("/", 1)[1]])
+    await module.render()
+    return module.render_template.call_args[1]
+
+
+NOW = datetime.datetime(2026, 6, 3, 8, 0)  # the suite's fixed moment
+GOOD = MOCK_ICS.encode()
+WEB_PAGE = b"<!DOCTYPE html><html><body>Google Calendar</body></html>"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("layout", ["list", "week", "month"])
+async def test_a_calendar_that_never_loaded_is_named_in_every_look(layout):
+    shown = await render_with({"Work": (GOOD, None), "Girls": (None, "rejected"), "Club": (None, "offline")}, layout)
+    assert shown["problems"] == ["Girls: could not be fetched", "Club: could not be fetched"]
+
+
+@pytest.mark.asyncio
+async def test_saved_events_are_shown_quietly_for_a_day():
+    hours = lambda n: FetchAnswer(GOOD, "offline", NOW - datetime.timedelta(hours=n))
+    fresh = await render_with({"Work": hours(23)})
+    assert fresh["problems"] == [] and fresh["grouped_events"]
+    old = await render_with({"Work": hours(25)})
+    assert old["problems"] == ["Work: could not be fetched"] and old["grouped_events"]
+
+
+@pytest.mark.asyncio
+async def test_an_answer_that_is_not_a_calendar_says_so():
+    broken = b"BEGIN:VCALENDAR\nBEGIN:VEVENT\nthis is no property\n"
+    empty = b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nEND:VCALENDAR\r\n"
+    shown = await render_with({"Page": (WEB_PAGE, None), "Nothing": (b"", None), "Broken": (broken, None),
+                               "Empty": (empty, None)})
+    assert shown["problems"] == ["Page: the address is not a calendar", "Nothing: the address is not a calendar",
+                                 "Broken: could not be read"]  # a calendar without events is fine
+
+
+@pytest.mark.asyncio
+async def test_all_failed_only_when_no_calendar_is_fine():
+    assert (await render_with({"A": (None, "offline"), "B": (WEB_PAGE, None)}))["all_failed"] is True
+    assert (await render_with({"A": (None, "offline"), "B": (GOOD, None)}))["all_failed"] is False
+    assert (await render_with({}))["all_failed"] is False
+
+
+@pytest.mark.asyncio
+async def test_the_log_names_the_calendar_but_not_its_address(caplog):
+    await render_with({"Girls": (None, "rejected")})
+    assert "Girls" in caplog.text and "example.com" not in caplog.text
+
+
+def test_problem_rows_come_last_and_replace_the_empty_message():
+    ev = {"summary": "Dentist", "calendar_color": "#fff", "calendar_icon": "calendar"}
+    card = _render_widget(layout="list", grouped_events=[{"day_label": "MONDAY", "events": [ev]}], problems=["Girls: down"])
+    assert card.index("Dentist") < card.index("Girls: down")
+    for layout in ("week", "month"):
+        assert "Girls: down" in _render_widget(layout=layout, problems=["Girls: down"]), layout
+    assert "No upcoming events" in _render_widget(layout="list", problems=["Girls: down"], all_failed=False)
+    assert "No upcoming events" not in _render_widget(layout="list", problems=["Girls: down"], all_failed=True)
+
+
+def test_problem_texts_are_translated():
+    import json
+    from pathlib import Path
+    folder = Path(__file__).parent.parent / "mirrordash_calendar" / "translations"
+    for lang in ("en", "sv"):
+        texts = json.loads((folder / f"{lang}.json").read_text())
+        assert all(texts.get(f"calendar_{key}") for key in ("not_fetched", "wrong_address", "not_readable")), lang
