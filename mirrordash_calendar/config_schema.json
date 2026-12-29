@@ -75,9 +75,8 @@
           },
           "icon": {
             "type": "string",
-            "title": "Lucide icon",
-            "description": "Lucide icon shown next to events.",
-            "help": "The name of a Lucide outline icon, for example calendar, music or alert-circle.",
+            "title": "Icon",
+            "description": "Shown next to events.",
             "default": "calendar",
             "format": "icon"
           }
