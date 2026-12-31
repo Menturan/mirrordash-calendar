@@ -27,16 +27,6 @@ def feed_url(url: str) -> str:
             return "https://" + url[len(scheme):]
     return url
 
-def format_date(d: date, lang: str) -> str:
-    """Format a date string in an elegant, localized way using Babel."""
-    pattern = "EEEE d MMM" if lang == "sv" else "EEEE, MMM d"
-    try:
-        formatted = babel_format_date(d, format=pattern, locale=lang)
-        return formatted.upper()
-    except Exception as e:
-        logger.warning(f"Babel format failed for locale '{lang}': {e}. Using fallback.")
-        return d.strftime("%A, %B %d").upper()
-
 class CalendarModule:
     def __init__(self, config):
         self.config = config
@@ -248,23 +238,15 @@ class CalendarModule:
                         if d != first_active_date:
                             continue
                             
-                        # Format the end date elegantly
-                        end_pattern = "d MMM" if self.lang == "sv" else "MMM d"
-                        try:
-                            end_str = babel_format_date(end_local_date, format=end_pattern, locale=self.lang)
-                        except Exception:
-                            end_str = end_local_date.strftime("%b %d")
-                            
+                        end_str = self.format_date(end_local_date)
+
                         if start_local_date <= today_date:
                             # Currently ongoing
                             now_translation = self.translate("now", "Now")
                             time_str = f"{now_translation} - {end_str}"
                         else:
                             # Future multi-day event
-                            try:
-                                start_str = babel_format_date(start_local_date, format=end_pattern, locale=self.lang)
-                            except Exception:
-                                start_str = start_local_date.strftime("%b %d")
+                            start_str = self.format_date(start_local_date)
                             time_str = f"{start_str} - {end_str}"
                     else:
                         # Format time strings
@@ -480,7 +462,7 @@ class CalendarModule:
                 elif diff_days == 1:
                     day_label = self.translate("tomorrow", "Tomorrow").upper()
                 else:
-                    day_label = format_date(ev_date, self.lang)
+                    day_label = self.format_date(ev_date, weekday="long").upper()
                     
                 current_group = {
                     "day_label": day_label,

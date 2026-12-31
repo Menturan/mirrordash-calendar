@@ -1,7 +1,7 @@
 import pytest
 import datetime
 from unittest.mock import MagicMock, AsyncMock, patch
-from mirrordash_calendar.plugin import CalendarModule, format_date
+from mirrordash_calendar.plugin import CalendarModule
 
 @pytest.fixture(autouse=True)
 def mock_plugin_datetime():
@@ -40,22 +40,6 @@ RRULE:FREQ=DAILY;COUNT=3
 SUMMARY:Daily Meeting
 END:VEVENT
 END:VCALENDAR"""
-
-@pytest.mark.asyncio
-async def test_format_date_swedish_and_english():
-    d = datetime.date(2026, 6, 5) # Friday
-    
-    # Test Swedish formatting (uppercase)
-    sv_formatted = format_date(d, "sv")
-    assert "FREDAG" in sv_formatted
-    assert "5" in sv_formatted
-    assert "JUN" in sv_formatted
-    
-    # Test English formatting (uppercase)
-    en_formatted = format_date(d, "en")
-    assert "FRIDAY" in en_formatted
-    assert "JUN" in en_formatted
-    assert "5" in en_formatted
 
 @pytest.mark.asyncio
 async def test_calendar_timezone_handling_and_parsing():
@@ -549,3 +533,24 @@ def test_problem_texts_are_translated():
     for lang in ("en", "sv"):
         texts = json.loads((folder / f"{lang}.json").read_text())
         assert all(texts.get(f"calendar_{key}") for key in ("not_fetched", "wrong_address", "not_readable")), lang
+
+
+@pytest.mark.asyncio
+async def test_a_later_days_heading_and_a_long_event_use_the_mirrors_date_format():
+    module = CalendarModule({"globals": {"timezone": "Europe/Stockholm", "language": "en"},
+                             "calendars": [{"name": "Home", "url": "http://example.com/h.ics"}]})
+    module.format_date = lambda day, weekday=None, month="short", year=False: f"{weekday} {day.day}/{day.month}"
+    module.render_template = MagicMock(return_value="")
+    module.fetch = AsyncMock(return_value=(b"""BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:trip
+DTSTART;VALUE=DATE:20260607
+DTEND;VALUE=DATE:20260610
+SUMMARY:Trip
+END:VEVENT
+END:VCALENDAR""", None))
+    await module.render()  # on the suite's fixed 3 June (mock_plugin_datetime)
+    group = module.render_template.call_args[1]["grouped_events"][0]
+    assert group["day_label"] == "LONG 7/6"
+    assert group["events"][0]["time_str"] == "None 7/6 - None 9/6"
